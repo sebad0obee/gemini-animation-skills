@@ -1,9 +1,9 @@
 ---
 name: stick-figure
-description: Makes a code-animated stick-figure explainer reel (9:16, 30 to 45 s) from a question or topic. A bright cartoon world with thick outlines, stick people with big white heads and faces, constant camera motion, whip transitions, 1 to 2 word captions, a playful underscore and cartoon sound effects, all generated in code and timed to the voiceover word by word. Use when the user runs /stick-figure or asks for a stick-figure, stickman or cartoon "what if" explainer.
+description: Makes a code-animated stick-figure explainer reel (1080x1920, 30 to 45 s, 30 fps) from a topic or question. A bright cartoon world with thick outlines, stick people with big white heads and expressive faces, constant camera motion, whip transitions, 1 to 2 word captions, a playful underscore and cartoon sound effects — all generated in code and timed to the voiceover word by word. Use this skill when asked to: make a stick figure explainer video, create a stickman animation reel, make a cartoon "what if" explainer, animate a fun fact or myth bust with stick figures, create a 2D animated short with stick people, make a "why did pirates wear eye patches" style reel, create an animated explainer with sound effects and music, make a stick-figure history or science video, animate a question with cartoon characters and captions, or build a short educational reel with stick people.
 ---
 
-# /stick-figure
+# stick-figure
 
 ```
 ┌──────────────────────┐
@@ -15,43 +15,163 @@ description: Makes a code-animated stick-figure explainer reel (9:16, 30 to 45 s
 └──────────────────────┘
 ```
 
-A worked example comes with it: `engine/template` is a finished 37 s reel, "What if pirate eye patches had nothing to do with missing eyes?"
+A worked example ships with this skill: `engine/template` is a finished 37 s reel — "What if pirate eye patches had nothing to do with missing eyes?"
 
-## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+> [!IMPORTANT]
+> Always copy the example project to a new folder and work in the copy. Never edit files inside `engine/template`.
+
+## Setup (run once)
+
+The agent receives this skill's directory as `SKILL_DIR`. Set it to the absolute path where this SKILL.md lives.
+
 ```bash
-SKILL_DIR="<base directory of this skill>"
+SKILL_DIR="<absolute path to this skill folder>"
 ENGINE="$SKILL_DIR/engine"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
-[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice   # ~1 GB of voice models, once
+[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice
 PY="$KIT/.venv/bin/python"; export NODE_PATH="$KIT/node_modules"
 ```
-Needs ffmpeg, Node and Python 3.9+. To see the example: `cp -r "$ENGINE/template" ~/reels/pirate && bash "$ENGINE/make.sh" ~/reels/pirate`.
 
-## How it fits together
-A reel is one folder:
-- `script.json`: the voiceover, one sentence per entry.
-- `captions.json`: optional text swaps for captions (`{"twenty five": "25"}`).
-- `web/shots.js`: the shot list. Each shot is `SHOTS.push({start, end, tr, draw(ctx, lt, t)})` in seconds of the voiceover; `lt` is time inside the shot, `tr` is the transition out (`'whip'` or `'cut'`).
-- `web/lib.js` (easing, keyframes `kf`, shapes, text), `web/chars.js` (the stick rig `drawStick`, hats, faces, arm IK, the eye patch), `web/env.js` (sky, clouds, sea, ships, deck, barrels, cannon, lantern, below deck), `web/main.js` (whip blur, vignette, grain, captions). Add new props to `env.js` or a new `env2.js` (list it in `web/index.html`).
-- `audio.py`: music and SFX, all synthesised in code and placed in voiceover seconds.
+Requires: **ffmpeg**, **Node.js 18+**, **Python 3.9+**, and ~1 GB voice models (downloaded once with `--voice`).
 
-`make.sh` makes the voice, aligns every word (`audio/words_new.json`), mixes the sound, renders the shots in parallel and writes `<folder>/<folder name>.mp4`.
+To verify the example works: `cp -r "$ENGINE/template" ~/reels/pirate && bash "$ENGINE/make.sh" ~/reels/pirate`
 
-**Timing:** `audio/words_ref.json` is the voice the shots were timed against. When the voice changes but the words don't, `make.sh` warps the shots onto the new take, so a new recording needs no edits. If the script changes, delete `audio/words_ref.json` (the next take becomes the reference) and re-time `shots.js`.
+## How the reel folder fits together
 
-## Steps
-1. **Script.** About 110 to 120 words for 38 to 40 seconds, one idea per sentence: a "what if" hook, the common belief, a turn on "But", examples that build, one shot that shows the mechanism, and a payoff that answers the hook. Show it to the user before animating.
-2. **Facts.** Check every claim with sources. Hedge theories ("scientists think").
-3. **Folder.** `cp -r "$ENGINE/template" <reel>`, then empty its `audio/` and replace `script.json` (and `captions.json`).
-4. **Voice.** In the folder: `"$PY" "$ENGINE/tools/tts_kokoro.py"` (free) or the user's own recording, or ElevenLabs with `ELEVENLABS_API_KEY` (`"$PY" "$ENGINE/tools/tts_elevenlabs.py" audio/vo_el.mp3`). Put the take at `audio/vo.wav`, then `"$PY" "$ENGINE/tools/align.py" audio/vo.wav` and read the word times in `audio/words_new.json`.
-5. **Shots.** Rewrite `web/shots.js`: about 10 to 12 setups, most 2 to 4 s, the explainer shot longer. A new idea gets a new setup. Start the hook in action on frame 1. Keep faces and key props out of the caption band (y about 1250 to 1420) and inside Instagram's safe area (x 100 to 980, y 220 to 1500).
-6. **Stills.** From the folder: `node "$ENGINE/tools/render.js" stills 1.5,4.2,9.0` writes `stills/`. Look at the busiest moments and fix them before a full render.
-7. **Sound.** Edit the cues in `audio.py` against the word times.
-8. **Build.** `bash "$ENGINE/make.sh" <reel>` (keeps `audio/vo.wav`; pass `kokoro`, `elevenlabs` or a file to replace it). `WORKERS=8` on a machine with more cores. `AUDIO_ONLY=1` remixes the sound without re-rendering.
-9. **Hand over** `<reel>/<name>.mp4`.
+A reel is one folder containing:
+- `script.json` — the voiceover, one sentence per entry
+- `captions.json` — optional text swaps (`{"twenty five": "25"}`)
+- `web/shots.js` — the shot list (`SHOTS.push({start, end, tr, draw(ctx, lt, t)})`)
+- `web/lib.js`, `web/chars.js`, `web/env.js`, `web/main.js` — drawing library, stick rig, environments, renderer
+- `audio.py` — music and SFX, all synthesised in code
 
-## Style
-- Captions: Poppins Bold, white with a dark outline, 1 to 2 words, lowercase, no punctuation (`capText()` in `main.js` does it; digits and `%` stay). No em dashes anywhere on screen.
-- Bright saturated palette, ink outlines (`#221c22`), soft contact shadows, slow push-ins with handheld drift, whip transitions with motion blur. An impact is a burst, a shake and a flash.
-- SFX sit under the voice (gain about 0.38). The music is a quiet plucked underscore, ducked under the voice, never a loud loop at the start.
+`make.sh` makes the voice, aligns every word to get `audio/words_new.json`, mixes sound, renders shots in parallel, and writes `<folder>/<folder-name>.mp4`.
+
+See `references/stick-figure-api.md` for the full API reference (shots, chars, env, audio).
+
+---
+
+## Phase 1: Script
+
+**Checkpoint — agent must show the script to the user and wait for approval before continuing.**
+
+1. Draft a script: about 110 to 120 words for 38 to 40 seconds. Format: a "what if" hook, the common belief, a "But" turn, examples that build, one shot showing the mechanism, and a payoff that answers the hook. One idea per sentence.
+2. Check every claim with sources. Hedge theories ("scientists think", "historians believe").
+3. Show the full script to the user. **Wait for explicit approval before proceeding to Phase 2.**
+
+---
+
+## Phase 2: Voiceover and word timings
+
+**Checkpoint — agent must confirm audio/words_new.json exists and show the first 5 word entries before continuing.**
+
+1. Copy the example template (working directory = any folder you choose):
+   ```bash
+   REEL="<destination folder for this reel>"
+   cp -r "$ENGINE/template" "$REEL"
+   ```
+2. Clear the template's audio folder:
+   ```bash
+   rm -f "$REEL/audio/"*
+   ```
+3. Write the approved script into `$REEL/script.json` as a JSON array of strings, one sentence per entry.
+4. Generate the voiceover (free Kokoro TTS, working directory = `$REEL`):
+   ```bash
+   cd "$REEL" && "$PY" "$ENGINE/tools/tts_kokoro.py"
+   ```
+   This writes `audio/vo_kokoro.wav`. Copy it to `audio/vo.wav`:
+   ```bash
+   cp "$REEL/audio/vo_kokoro.wav" "$REEL/audio/vo.wav"
+   ```
+   Alternatively, place the user's own recording at `audio/vo.wav`.
+5. Align words to the audio (working directory = `$REEL`):
+   ```bash
+   cd "$REEL" && "$PY" "$ENGINE/tools/align.py" audio/vo.wav
+   ```
+   This writes `audio/words_new.json`.
+6. **Show the user the first 5 entries from `audio/words_new.json` and confirm the file exists. Wait for approval before Phase 3.**
+
+---
+
+## Phase 3: Captions timing
+
+**Checkpoint — agent must show the CAPTIONS and DURATION values and wait for approval.**
+
+1. From `$REEL`, run:
+   ```bash
+   cd "$REEL"
+   # Note: the captions script is in the zach-d-films engine and reads words_new.json format
+   ```
+   The word timings from `audio/words_new.json` drive caption timing. Each caption is 1 to 2 words, lowercase, Poppins Bold white with dark outline, placed at ~70% down the frame (y ≈ 1250 to 1420 in 1920px height).
+2. Update `$REEL/web/shots.js` caption timing to match the new word timings. Each shot's captions should align with the words spoken during that shot's time range.
+3. Update `$REEL/captions.json` with any number-to-digit swaps needed (e.g., `{"twenty five": "25"}`).
+4. **Show the user the shot timing plan (shot number, start time, end time, caption words). Wait for approval before Phase 4.**
+
+---
+
+## Phase 4: Shots in code
+
+**Checkpoint — agent must show stills from at least 3 shots and wait for approval.**
+
+1. Plan the shot list: about 10 to 12 setups, most 2 to 4 s, the explainer shot longer. Cut on caption beats.
+2. Rewrite `$REEL/web/shots.js`: copy the closest example shot from the template, change props, poses and camera. Keep:
+   - Faces and key props away from the caption band (y ≈ 1250 to 1420)
+   - Everything inside the Instagram safe area (x 100 to 980, y 220 to 1500)
+   - Start the hook in action on frame 1 — no slow fade-in
+3. Edit `$REEL/audio.py` to place music and SFX against the word times from `audio/words_new.json`.
+4. Render stills from `$REEL` to check busy moments before full render:
+   ```bash
+   cd "$REEL"
+   node "$ENGINE/tools/render.js" stills 1.5,4.2,9.0
+   ```
+   This writes still images to `stills/`.
+5. **Show the user the stills for at least 3 key moments. Fix any layout issues. Wait for approval before Phase 5.**
+
+---
+
+## Phase 5: Still frame checks
+
+**Checkpoint — agent must confirm all stills are clean before proceeding.**
+
+1. Open every file in `$REEL/stills/`.
+2. Confirm: (a) no key prop or face in the caption band, (b) all text inside the safe area, (c) captions are readable (white, 1-2 words, lowercase).
+3. Fix any issues in `shots.js` and re-run stills.
+4. **Report to the user: "All stills approved. Ready for full render." Wait for the user to confirm before Phase 6.**
+
+---
+
+## Phase 6: Final render
+
+1. From the repo root (working directory = `$REEL`'s parent or any location):
+   ```bash
+   bash "$ENGINE/make.sh" "$REEL"
+   ```
+   Pass `WORKERS=8` on a machine with more cores: `WORKERS=8 bash "$ENGINE/make.sh" "$REEL"`.
+   Pass `AUDIO_ONLY=1` to remix sound without re-rendering video: `AUDIO_ONLY=1 bash "$ENGINE/make.sh" "$REEL"`.
+2. After render completes, verify the output:
+   ```bash
+   ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 "$REEL/<reel-name>.mp4"
+   ```
+   Confirm: exactly `1080,1920,30/1`. Do not declare success if it differs.
+3. Report the full path to the final mp4.
+
+## Do not
+
+- Do not skip any phase checkpoint — show the result and wait for user approval before proceeding.
+- Do not edit any files inside `engine/template` — always work in a copy.
+- Do not skip the ffprobe verification after the final render.
+- Do not download voice models unless the user confirms (about 1 GB).
+- Do not use `update(t)` functions that depend on state between frames — renders can start mid-shot.
+
+## If it fails
+
+1. **`ffmpeg: command not found`** — Install ffmpeg: `brew install ffmpeg` (macOS) or `apt install ffmpeg` (Linux).
+2. **Playwright / Chromium not found** — Run: `cd "$KIT" && npx playwright install chromium`
+3. **Voice model files missing** — Run: `bash "$KIT/setup.sh" --voice` and confirm ~1 GB download with the user first.
+
+## Style guide
+
+- Captions: Poppins Bold, white with dark outline, 1 to 2 words, lowercase, no punctuation. Digits and `%` stay as-is.
+- Bright saturated palette, ink outlines (`#221c22`), soft contact shadows.
+- Slow push-ins with handheld drift, whip transitions with motion blur.
+- SFX under the voice (gain ≈ 0.38). Music is a quiet plucked underscore, ducked under voice.

@@ -1,68 +1,172 @@
 ---
 name: zach-d-films
-description: Makes a 3D cartoon "what if" explainer short (9:16) in the style of Zack D. Films-type videos, entirely in code with three.js. Procedural cartoon people, props and effects, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use when the user runs /zach-d-films or asks for a 3D cartoon explainer, a "could X stop Y" or "what if" short with characters and props.
+description: Makes a 3D cartoon "what if" explainer short (1080x1920, 9:16, 30 fps) built entirely in code with three.js. Procedural cartoon people with outfits, props and physics effects, a blue studio sky, slow-motion impacts, a red force-ripple overlay, quick whip cuts and 1 to 3 word captions timed to the voiceover. Use this skill when asked to: make a 3D cartoon explainer video, create a "could X stop Y" short, make a "what if" video with 3D characters, animate a physics or history question in 3D, create a Zack D. Films style short, make a 3D animation reel with impacts and slow motion, create a cartoon 3D explainer with props and people, make a "could ancient armour stop a bullet" style video, animate a dramatic impact with slow motion and force ripple, or create a short 3D animated documentary-style clip.
 ---
 
-# /zach-d-films
+# zach-d-films
 
 ```
 ┌──────────────────────┐
 │      blue sky        │  procedural 3D people and props, soft shadows
 │    ◕‿◕   ⛨           │  depth of field, bloom, light grain
-│   /▓▓▓\  ⟶  •        │  slow-motion impacts, sparks, a red force ripple
-│     ▓▓               │
+│   /███\  ⟶  •        │  slow-motion impacts, sparks, a red force ripple
+│     ██               │
 │     arrows           │  1-3 word captions, white bold, lower third
 └──────────────────────┘
 ```
 
-A worked example comes with it: `engine/` is a finished 29.5 s short, "Could ancient armour stop a bullet?" (9 shots: a gun shot, a slow-motion bullet flattening on a vest, a sword on chain mail, a mace on plate with a red ripple, an archer, an arrow and a scream, a bullet through two stands). It ships without its voiceover, so you bring a voice. Not affiliated with Zack D. Films; "the style" means the format: a question, a misconception, a "But" twist, building examples and a payoff.
+A worked example ships with this skill: `engine/` is a finished 29.5 s short — "Could ancient armour stop a bullet?" It ships without its voiceover file; you supply the voice.
 
-## First use
-This skill's folder is the "Base directory" Claude Code shows when it loads it.
+> [!IMPORTANT]
+> Always copy the engine to a new project folder and work in the copy. Never edit files inside the original `engine/` folder.
+
+## Setup (run once)
+
+The agent receives this skill's directory as `SKILL_DIR`. Set it to the absolute path where this SKILL.md lives.
+
 ```bash
-SKILL_DIR="<base directory of this skill>"
+SKILL_DIR="<absolute path to this skill folder>"
 KIT=$(python3 -c 'import os,sys;print(os.path.realpath(os.path.join(sys.argv[1],"..","..","kit")))' "$SKILL_DIR")
 [ -d "$KIT/node_modules/playwright" ] || bash "$KIT/setup.sh"
-[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice   # word timings + free voice, ~1 GB once
+[ -x "$KIT/.venv/bin/python" ] && [ -d "$KIT/models" ] || bash "$KIT/setup.sh" --voice
 PY="$KIT/.venv/bin/python"
 ```
-Needs ffmpeg, Node and Python 3.9+. It renders with WebGL in headless Chrome: about 0.2 to 0.5 s a frame on a Mac, a few minutes for a short. On a machine without a usable GPU, set `GL=swiftshader` (much slower).
 
-## The engine
-| File | What |
-|---|---|
-| `src/shots.js` | **The edit.** `CAPTIONS` (`[start, text, end?]`), `FADES` (dips to black), `DURATION`, one function per shot and the `SHOTS` list (`{start, end, build}`). A shot's `build({makeStage})` returns `{scene, camera, update(t)}`; `update` gets time inside the shot and may return `{dof, bloom, exposure}`. |
-| `src/human.js` | `makeHuman(outfit)`: a poseable cartoon person (`'vest'`, `'chainmail'`, `'plate'`, `'knight'`, `'archer'`). `setPose({joint: [x, y, z]})` for `pelvis spine chest neck head lSh lEl lWr rSh rEl rWr lHip lKn lAn rHip rKn rAn` (+ `drop`), `setMouth(0..1)`, `lerpPose(a, b, t)`, `standArmor(kind)`. |
-| `src/props.js` | `pistol`, `gunArm`, `bullet` (with a flatten morph), `sword`, `shield`, `mace`, `arrow`, `bow`, `stand`, `glowSprite`, `sparks`, `streak`, `rippleOverlay` (the red force ripple). |
-| `src/anim.js` | `kf` keyframes, easings, `range`, `cam(fov)`, `place(camera, pos, look)`, `shake`, `ikArm` (2-bone arm IK so hands can grab things). |
-| `src/textures.js`, `src/materials.js` | Canvas-made steel scratches, chain-mail rings, wood, fabric, skin, and the materials built on them. |
-| `src/main.js` | Renderer, sky, lighting, depth of field, bloom, grade, and `window.renderAt(t)`. |
+Requires: **ffmpeg**, **Node.js 18+**, **Python 3.9+**. Renders with WebGL in headless Chrome: ~0.2 to 0.5 s per frame. Set `GL=swiftshader` on machines without a GPU (much slower).
 
-## Steps
-1. **Script.** Use the user's script, or draft one in the format: "If you…" hook, "some people think…", a "But" twist, examples that build, the mechanism, a payoff that answers the hook. About 2.5 words a second (70 to 90 words for 30 s). Check the facts.
-2. **Project.** Copy the engine to a new folder (`<project>` must not exist yet) and link the shared packages:
+See `references/zach-d-films-api.md` for the full engine API reference.
+
+---
+
+## Phase 1: Script
+
+**Checkpoint — agent must show the script to the user and wait for approval before continuing.**
+
+1. Draft a script: about 70 to 90 words for a 30 s short. Format: "If you…" hook, "some people think…", a "But" twist, examples that build, the mechanism, a payoff. About 2.5 words per second.
+2. Check all facts. Flag theories clearly ("historians believe", "tests suggest").
+3. Show the full script to the user. **Wait for explicit approval before proceeding to Phase 2.**
+
+---
+
+## Phase 2: Voiceover and word timings
+
+**Checkpoint — agent must confirm audio/vo.words.json exists and show the first 5 word entries before continuing.**
+
+1. Copy the engine to a new project folder (working directory = any parent folder):
    ```bash
-   cp -R "$SKILL_DIR/engine" <project> && ln -s "$KIT/node_modules" <project>/node_modules
+   PROJECT="<new project folder path>"
+   cp -R "$SKILL_DIR/engine" "$PROJECT"
+   ln -s "$KIT/node_modules" "$PROJECT/node_modules"
    ```
-   Write the script into `<project>/script.json` as a list of sentences.
-3. **Voice.** Best is the user's own recording; convert it with `ffmpeg -i <take> -ac 1 -ar 44100 <project>/audio/vo.wav`. Otherwise, from the project, the free Kokoro voice: `"$PY" "$SKILL_DIR/../stick-figure/engine/tools/tts_kokoro.py" [voice] [speed]` (defaults `am_michael 1.12`; also `af_heart`, `am_adam`, `bm_george`) writes `audio/vo_kokoro.wav`; copy it to `audio/vo.wav`. For the browser preview only, also save it as `audio.m4a` (`main.js` plays that file).
-4. **Captions.** `"$PY" "$KIT/words.py" audio/vo.wav script.json` writes `audio/vo.words.json` (the voiceover's name with `.words.json`). Then `python3 captions.py audio/vo.words.json` prints `CAPTIONS` and `DURATION` to paste over the ones in `src/shots.js`. Set `FADES` around your "But" cut (the example dips at 6.2 s), or `[]`.
-5. **Shots.** Plan a shot every 2 to 4 s (8 to 10 for 30 s, 3 for 10 s), cutting on caption beats, the mechanism shot longest. Write one function per shot by copying the closest example, change the props, poses and camera, and list them in `SHOTS` with start and end times (delete the example functions you don't use).
-   - `update(t)` must depend only on `t`: a render can start in the middle of a shot. Example shot 7 keeps state between frames and needs a workaround, so don't copy that pattern.
-   - Useful helpers inside `shots.js`: `standPose`, `STAND`, `handsOnHips`, `surfaceHit` (where a projectile meets a mesh). In `props.js`: `box`, `shadow`. `rippleOverlay` needs one mesh to sit on; for a target made of parts, give it an invisible disc (with shadows off).
-   - New props go in `props.js` as small functions that return a `THREE.Group`. `sparks` are glowing points, so splinters or dust need their own meshes.
-   - At 9:16 the frame is narrow (about 19° wide at fov 34). To keep a projectile in frame, ride behind it.
-   - Keep faces and key props out of the caption band (y about 950 to 1030 of 1280) and away from the frame edges.
-6. **Stills.** From the project: `node render.mjs stills 1.5,6.8,14 stills`. Look at every shot before a full render.
-7. **Render.** `node render.mjs video silent.mp4 30` (about 0.2 to 0.5 s a frame), then add the voice, level it and scale to 1080x1920:
+2. Write the approved script into `$PROJECT/script.json` as a JSON array of strings.
+3. Generate voiceover. Option A — user's own recording:
    ```bash
-   ffmpeg -i silent.mp4 -i audio/vo.wav -map 0:v -map 1:a -vf scale=1080:1920:flags=lanczos -c:v libx264 -crf 17 -pix_fmt yuv420p -af "apad,loudnorm=I=-14:TP=-1.5" -c:a aac -b:a 192k -shortest <name>.mp4
+   ffmpeg -i <user-recording> -ac 1 -ar 44100 "$PROJECT/audio/vo.wav"
    ```
-8. **Hand over** the mp4 path.
+   Option B — free Kokoro TTS (working directory = `$PROJECT`):
+   ```bash
+   cd "$PROJECT" && "$PY" "$SKILL_DIR/../stick-figure/engine/tools/tts_kokoro.py"
+   cp audio/vo_kokoro.wav audio/vo.wav
+   # Also save as audio.m4a for the browser preview:
+   ffmpeg -i audio/vo.wav audio/audio.m4a
+   ```
+4. Get word timings (working directory = `$PROJECT`):
+   ```bash
+   cd "$PROJECT" && "$PY" "$KIT/words.py" audio/vo.wav script.json
+   ```
+   This writes `audio/vo.words.json`.
+5. **Show the user the first 5 entries from `audio/vo.words.json`. Wait for approval before Phase 3.**
 
-For a live preview, serve the project (`python3 -m http.server 8000`) and open `index.html` (click to play with `audio.m4a`), or `index.html?t=14.5` for one frame.
+---
 
-## Style
-- Bright blue studio sky, soft daylight, metal that reads as metal. Cartoon people are simple shapes with big expressive faces; keep them in proportion with the props.
-- Slow motion on the impact, a short camera shake, sparks, bloom on hot things. The red ripple shows force spreading.
-- Quick cuts on caption beats; one dip to black on the "But" turn. Captions are white, bold, 1 to 3 words.
+## Phase 3: Captions timing
+
+**Checkpoint — agent must show the CAPTIONS array and DURATION value and wait for approval.**
+
+1. From `$PROJECT`, run:
+   ```bash
+   cd "$PROJECT" && python3 captions.py audio/vo.words.json
+   ```
+   This prints `CAPTIONS` (array of `[start, text, end?]`) and `DURATION`.
+2. Paste the printed `CAPTIONS` and `DURATION` over the existing ones in `$PROJECT/src/shots.js`.
+3. Set `FADES` around the "But" cut (the example dips at 6.2 s), or `[]` for none.
+4. **Show the user the CAPTIONS array and DURATION. Wait for approval before Phase 4.**
+
+---
+
+## Phase 4: Shots in code
+
+**Checkpoint — agent must show stills from at least 3 shots and wait for approval.**
+
+1. Plan: about 8 to 10 shots for 30 s (3 for 10 s), each 2 to 4 s. Cut on caption beats; the mechanism shot runs longest.
+2. Rewrite `$PROJECT/src/shots.js`: copy the closest example shot function, change props, poses and camera. Keep:
+   - Faces and key props away from the caption band (y ≈ 950 to 1030 of 1280 render height)
+   - Everything away from frame edges (at 9:16 the frame is narrow, ~19° wide at fov 34)
+   - `update(t)` must depend only on `t` — do not keep state between frames
+   - Delete example shot functions you do not use
+3. Render stills to check (working directory = `$PROJECT`):
+   ```bash
+   cd "$PROJECT" && node render.mjs stills 1.5,6.8,14 stills
+   ```
+4. **Show the user the stills for at least 3 key moments. Wait for approval before Phase 5.**
+
+---
+
+## Phase 5: Still frame checks
+
+**Checkpoint — agent must confirm all stills are clean before proceeding.**
+
+1. Open every still in `$PROJECT/stills/`.
+2. Confirm: (a) no key prop in the caption band, (b) no face cut off at frame edges, (c) captions readable, (d) slow-motion impact frames show the ripple clearly.
+3. Fix issues in `shots.js` and re-run stills.
+4. **Report "All stills approved. Ready for final render." Wait for the user to confirm before Phase 6.**
+
+---
+
+## Phase 6: Final render
+
+1. Render the silent video (working directory = `$PROJECT`):
+   ```bash
+   cd "$PROJECT" && node render.mjs video silent.mp4 30
+   ```
+   About 0.2 to 0.5 s per frame on a Mac.
+2. Mix in voiceover and scale to 1080x1920 (working directory = `$PROJECT`):
+   ```bash
+   cd "$PROJECT"
+   ffmpeg -i silent.mp4 -i audio/vo.wav \
+     -map 0:v -map 1:a \
+     -vf scale=1080:1920:flags=lanczos \
+     -c:v libx264 -crf 17 -pix_fmt yuv420p \
+     -af "apad,loudnorm=I=-14:TP=-1.5" \
+     -c:a aac -b:a 192k -shortest \
+     <name>.mp4
+   ```
+3. Verify the output:
+   ```bash
+   ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 <name>.mp4
+   ```
+   Confirm: exactly `1080,1920,30/1`. Do not declare success if it differs.
+4. Report the full path to `<name>.mp4`.
+
+## Do not
+
+- Do not skip any phase checkpoint — show the result and wait for user approval before proceeding.
+- Do not edit any files inside the original `engine/` folder — always work in a copy.
+- Do not skip the ffprobe verification after the final render.
+- Do not keep state in `update(t)` between frames — it breaks mid-shot render starts.
+- Do not download voice models without the user's confirmation (about 1 GB).
+
+## If it fails
+
+1. **`ffmpeg: command not found`** — Install ffmpeg: `brew install ffmpeg` (macOS) or `apt install ffmpeg` (Linux).
+2. **Playwright / Chromium not found** — Run: `cd "$KIT" && npx playwright install chromium`
+3. **Voice model files missing** — Run: `bash "$KIT/setup.sh" --voice` and confirm the ~1 GB download with the user first.
+
+## Style guide
+
+- Bright blue studio sky, soft daylight, metal that reads as metal.
+- Cartoon people: simple shapes, big expressive faces, proportional with props.
+- Slow motion on impact, camera shake, sparks, bloom on hot things.
+- Red force ripple shows force spreading.
+- Quick cuts on caption beats; one dip to black on the "But" turn.
+- Captions: white bold, 1 to 3 words.
