@@ -20,15 +20,27 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 
 ## Install
 
-You need macOS or Linux with **ffmpeg**, **Node.js 18+** and **Python 3.9+**.
+You need **ffmpeg**, **Node.js 18+**, and **Python 3.9+**.
+
+### macOS / Linux
 
 ```bash
 brew install ffmpeg node        # if you don't have them
-git clone https://github.com/YOUR_USERNAME/gemini-animation-skills.git ~/gemini-animation-skills
+git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
 cd ~/gemini-animation-skills && ./install.sh
 ```
 
-`install.sh` links every skill into `~/.gemini/skills/` (and `~/.agents/skills/` if it exists) and runs the one-time setup. The setup installs three.js and Playwright into `kit/node_modules`, fetches GSAP and warms up HyperFrames.
+### Windows
+
+Run in **Git Bash** (with Python 3.9+, Node.js 18+, and ffmpeg on `PATH`):
+```bash
+git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
+cd ~/gemini-animation-skills && ./install.sh
+```
+> [!TIP]
+> On Windows, if Git Bash copies folders instead of creating symlinks, enable Windows Developer Mode or link skills directly with `gemini skills link <path-to-skill>`. Make sure `python3` points to a real Python 3.9+ install rather than the Windows Store alias.
+
+`install.sh` links every skill into `~/.gemini/skills/` (and `~/.agents/skills/` if `~/.agents` exists) and runs the one-time setup. The setup installs three.js and Playwright into `kit/node_modules`, fetches GSAP and warms up HyperFrames.
 
 The two engine skills (`stick-figure` and `zach-d-films`) also need a free voice and word timings. They run on your computer with no API key, and need about 1 GB of models, downloaded once:
 
