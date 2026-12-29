@@ -10,6 +10,12 @@ import { spawn } from 'node:child_process';
 
 const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)));
 const ROOT_PREFIX = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
+// The skill deliberately symlinks the project's node_modules to the shared kit.
+// Resolve Playwright's real install once, then serve only requests under that
+// exact dependency root rather than trusting arbitrary symlinks in the project.
+const PLAYWRIGHT_ENTRY = fileURLToPath(import.meta.resolve('playwright'));
+const NODE_MODULES = fs.realpathSync(path.resolve(path.dirname(PLAYWRIGHT_ENTRY), '..'));
+const NODE_MODULES_PREFIX = NODE_MODULES.endsWith(path.sep) ? NODE_MODULES : NODE_MODULES + path.sep;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
 let port;
 const server = http.createServer((req, res) => {
@@ -28,13 +34,17 @@ const server = http.createServer((req, res) => {
   } catch {
     res.writeHead(400); res.end(); return;
   }
-  const p = path.resolve(ROOT, '.' + requestPath);
-  const relative = path.relative(ROOT, p);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+  const isDependencyRequest = requestPath === '/node_modules' || requestPath.startsWith('/node_modules/');
+  const allowedRoot = isDependencyRequest ? NODE_MODULES : ROOT;
+  const allowedPrefix = isDependencyRequest ? NODE_MODULES_PREFIX : ROOT_PREFIX;
+  const relativeRequestPath = isDependencyRequest ? requestPath.slice('/node_modules'.length) : requestPath;
+  const p = path.resolve(allowedRoot, '.' + relativeRequestPath);
+  const relative = path.relative(allowedRoot, p);
+  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
     res.writeHead(403); res.end(); return;
   }
   fs.realpath(p, (realErr, realPath) => {
-    if (realErr || (realPath !== ROOT && !realPath.startsWith(ROOT_PREFIX))) {
+    if (realErr || (realPath !== allowedRoot && !realPath.startsWith(allowedPrefix))) {
       res.writeHead(404); res.end(); return;
     }
     fs.readFile(realPath, (e, d) => {
