@@ -21,7 +21,7 @@ say "installing three.js and Playwright into kit/node_modules"
 # on first setup or after deliberate pin changes. Disable dependency lifecycle scripts.
 (cd "$KIT" && npm install --ignore-scripts --silent --no-fund)
 say "installing Playwright's Chromium (the /zach-d-films and /stick-figure engines render with it)"
-"$KIT/node_modules/.bin/playwright" install chromium >/dev/null
+(cd "$KIT" && npx --no-install playwright install chromium >/dev/null)
 
 mkdir -p "$KIT/vendor"
 if [ ! -s "$KIT/vendor/gsap.min.js" ]; then
@@ -30,9 +30,9 @@ if [ ! -s "$KIT/vendor/gsap.min.js" ]; then
 fi
 
 say "checking locally installed HyperFrames CLI"
-npx --no-install hyperframes --version >/dev/null || { echo "HyperFrames CLI check failed; inspect npm output and kit/package-lock.json."; exit 1; }
+(cd "$KIT" && npx --no-install hyperframes --version >/dev/null) || { echo "HyperFrames CLI check failed; inspect npm output and kit/package-lock.json."; exit 1; }
 say "installing HyperFrames' pinned headless browser"
-npx --no-install hyperframes browser ensure
+(cd "$KIT" && HYPERFRAMES_NO_UPDATE_CHECK=1 npx --no-install hyperframes browser ensure)
 
 if [ "${1:-}" = "--voice" ] || [ "${1:-}" = "--stick" ]; then
   if [ ! -x "$KIT/.venv/bin/python" ]; then
