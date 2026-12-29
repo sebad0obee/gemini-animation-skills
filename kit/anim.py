@@ -93,17 +93,19 @@ def render(work, out):
         out.unlink()
     print(f'rendering {out.name} ...', flush=True)
     r = hyperframes('render', work, '-o', out, '--fps', FPS, '-q', 'high')
-    if not out.exists():
-        sys.exit(f'render failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
+    if r.returncode != 0 or not out.exists():
+        sys.exit(f'render failed (exit {r.returncode}):\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
     print('\n'.join(l.strip() for l in r.stdout.splitlines() if 'rendered in' in l))
 
 
 def snapshots(work, times, out_dir):
     """quick PNG frames at the given times, without a full render"""
-    r = hyperframes('snapshot', work, '--at', ','.join(f'{t:g}' for t in times))
-    shots = sorted((work / 'snapshots').glob('frame-*.png'))
-    if not shots:
-        sys.exit(f'snapshot failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
+    snapshot_dir = work / 'snapshots'
+    r = hyperframes('snapshot', work, '--at', ','.join(f'{t:g}' for t in times),
+                    '--output', snapshot_dir, '--no-end')
+    shots = sorted(snapshot_dir.glob('frame-*.png'))
+    if r.returncode != 0 or not shots:
+        sys.exit(f'snapshot failed (exit {r.returncode}):\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
     out_dir.mkdir(parents=True, exist_ok=True)
     for f in shots:
         shutil.copy(f, out_dir / f.name)
