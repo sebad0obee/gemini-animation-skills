@@ -42,8 +42,11 @@ def check_setup(three):
     missing = []
     if not (KIT / 'vendor' / 'gsap.min.js').exists():
         missing.append('GSAP')
-    if three and not (KIT / 'node_modules' / 'three' / 'build' / 'three.module.js').exists():
-        missing.append('three.js')
+    if three:
+        three_build = KIT / 'node_modules' / 'three' / 'build'
+        for module in ('three.module.js', 'three.core.js'):
+            if not (three_build / module).exists():
+                missing.append(f'three.js ({module})')
     if missing:
         sys.exit(f'{" and ".join(missing)} not found: run  bash "{KIT}/setup.sh"  once, then build again')
 
@@ -71,7 +74,10 @@ def prepare(template, spec, dur, work, three=False):
     link(KIT / 'vendor' / 'gsap.min.js', work / 'vendor' / 'gsap.min.js')
     if three:
         t = KIT / 'node_modules' / 'three'
+        # Three.js 0.180+ splits the core module from the public entry module.
+        # Keep both files beside the rewritten import-map entry.
         link(t / 'build' / 'three.module.js', work / 'vendor' / 'three' / 'three.module.js')
+        link(t / 'build' / 'three.core.js', work / 'vendor' / 'three' / 'three.core.js')
         for rel in ['environments/RoomEnvironment.js']:
             link(t / 'examples' / 'jsm' / rel, work / 'vendor' / 'three' / 'addons' / rel)
 
