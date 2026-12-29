@@ -80,6 +80,9 @@ def hyperframes(*args):
     # Use only the locally installed, lockfile-pinned CLI. Never download it on render.
     env = os.environ.copy()
     env['npm_config_ignore_scripts'] = 'true'
+    env['HYPERFRAMES_NO_TELEMETRY'] = '1'
+    env['DO_NOT_TRACK'] = '1'
+    env['HYPERFRAMES_NO_UPDATE_CHECK'] = '1'
     return subprocess.run(['npx', '--no-install', 'hyperframes', *map(str, args)],
                           capture_output=True, text=True, env=env, cwd=KIT)
 
