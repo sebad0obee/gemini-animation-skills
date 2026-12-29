@@ -21,6 +21,9 @@ jobs:
     name: Render all six animation engines on an isolated runner
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      # Smoke-test output is deliberately shorter to keep CI fast; production defaults to 30fps.
+      ANIM_FPS: "12"
     steps:
       - name: Check out source
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
@@ -59,21 +62,21 @@ jobs:
           JSON
 
       - name: Render graph skill
-        run: python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json"
+        run: timeout 180s python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json"
 
       - name: Test HyperFrames snapshot wrapper
         run: |
-          python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json" --snap 1.0,3.0
+          timeout 120s python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json" --snap 1.0,3.0
           test "$(find "$RUNNER_TEMP/animation-smoke/graph.snaps" -maxdepth 1 -name 'frame-*.png' | wc -l)" -eq 2
 
       - name: Render minimalistic graphics skill
-        run: python3 skills/minimalistic-graphics/build.py "$RUNNER_TEMP/animation-smoke/minimalistic.json"
+        run: timeout 180s python3 skills/minimalistic-graphics/build.py "$RUNNER_TEMP/animation-smoke/minimalistic.json"
 
       - name: Render 3D map-route skill
-        run: python3 skills/map-route/build.py "$RUNNER_TEMP/animation-smoke/map-route.json"
+        run: timeout 180s python3 skills/map-route/build.py "$RUNNER_TEMP/animation-smoke/map-route.json"
 
       - name: Render 3D breakdown skill
-        run: python3 skills/breakdown/build.py "$RUNNER_TEMP/animation-smoke/breakdown.json"
+        run: timeout 180s python3 skills/breakdown/build.py "$RUNNER_TEMP/animation-smoke/breakdown.json"
 
       - name: Render stick-figure engine stills
         shell: bash
