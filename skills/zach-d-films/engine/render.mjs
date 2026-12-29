@@ -7,12 +7,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname));
+const ROOT_PREFIX = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
 const server = http.createServer((req, res) => {
-  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
-  fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(d); });
-}).listen(0);
+  // This server is only for the local renderer. Reject malformed URLs and any
+  // request that resolves outside the engine folder (including encoded traversal).
+  let requestPath;
+  try {
+    requestPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
+  } catch {
+    res.writeHead(400); res.end(); return;
+  }
+  const p = path.resolve(ROOT, '.' + requestPath);
+  if (p !== ROOT && !p.startsWith(ROOT_PREFIX)) {
+    res.writeHead(403); res.end(); return;
+  }
+  fs.readFile(p, (e, d) => {
+    if (e) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream', 'x-content-type-options': 'nosniff' });
+    res.end(d);
+  });
+}).listen(0, '127.0.0.1');
 const port = server.address().port;
 
 // GL=swiftshader forces software WebGL (slow, but works on machines without a usable GPU)
