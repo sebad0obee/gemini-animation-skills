@@ -8,14 +8,20 @@ KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
 command -v ffmpeg >/dev/null || { echo "ffmpeg is missing. Mac: brew install ffmpeg"; exit 1; }
-command -v npm >/dev/null || { echo "Node.js 18+ is missing. Mac: brew install node"; exit 1; }
+command -v npm >/dev/null || { echo "Node.js 22.19+ is required. Install a supported Node.js release."; exit 1; }
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)' || {
+  echo "Node.js 22.19+ is required by the pinned HyperFrames renderer. Upgrade Node.js and rerun setup."
+  exit 1
+}
 PY=$(command -v python3) || { echo "python3 is missing"; exit 1; }
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || { echo "python 3.9+ is needed"; exit 1; }
 
 say "installing three.js and Playwright into kit/node_modules"
-(cd "$KIT" && npm install --silent --no-audit --no-fund)
+# Exact direct versions are pinned in package.json. npm install refreshes the lockfile
+# when those pins change. Disable dependency lifecycle scripts; browser setup is explicit below.
+(cd "$KIT" && npm install --ignore-scripts --silent --no-fund)
 say "installing Playwright's Chromium (the /zach-d-films and /stick-figure engines render with it)"
-(cd "$KIT" && npx --yes playwright install chromium >/dev/null)
+"$KIT/node_modules/.bin/playwright" install chromium >/dev/null
 
 mkdir -p "$KIT/vendor"
 if [ ! -s "$KIT/vendor/gsap.min.js" ]; then
@@ -23,8 +29,8 @@ if [ ! -s "$KIT/vendor/gsap.min.js" ]; then
   curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js -o "$KIT/vendor/gsap.min.js"
 fi
 
-say "warming up HyperFrames (first run downloads it)"
-npx --yes hyperframes@0.8.34 --version >/dev/null 2>&1 || echo "warning: could not run hyperframes yet; the first render will retry"
+say "warming up pinned HyperFrames 0.10.81 (first run downloads it)"
+npm_config_ignore_scripts=true npx --yes hyperframes@0.10.81 --version >/dev/null 2>&1 || echo "warning: could not run hyperframes yet; the first render will retry"
 
 if [ "${1:-}" = "--voice" ] || [ "${1:-}" = "--stick" ]; then
   if [ ! -x "$KIT/.venv/bin/python" ]; then
