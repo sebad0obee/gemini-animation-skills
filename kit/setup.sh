@@ -17,8 +17,8 @@ PY=$(command -v python3) || { echo "python3 is missing"; exit 1; }
 "$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || { echo "python 3.9+ is needed"; exit 1; }
 
 say "installing three.js and Playwright into kit/node_modules"
-# Exact direct versions are pinned in package.json. npm install refreshes the lockfile
-# when those pins change. Disable dependency lifecycle scripts; browser setup is explicit below.
+# Exact direct versions are pinned in package.json. npm install updates the lockfile
+# on first setup or after deliberate pin changes. Disable dependency lifecycle scripts.
 (cd "$KIT" && npm install --ignore-scripts --silent --no-fund)
 say "installing Playwright's Chromium (the /zach-d-films and /stick-figure engines render with it)"
 "$KIT/node_modules/.bin/playwright" install chromium >/dev/null
@@ -29,8 +29,10 @@ if [ ! -s "$KIT/vendor/gsap.min.js" ]; then
   curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js -o "$KIT/vendor/gsap.min.js"
 fi
 
-say "warming up pinned HyperFrames 0.10.81 (first run downloads it)"
-npm_config_ignore_scripts=true npx --yes hyperframes@0.10.81 --version >/dev/null 2>&1 || echo "warning: could not run hyperframes yet; the first render will retry"
+say "checking locally installed HyperFrames CLI"
+npx --no-install hyperframes --version >/dev/null || { echo "HyperFrames CLI check failed; inspect npm output and kit/package-lock.json."; exit 1; }
+say "installing HyperFrames' pinned headless browser"
+npx --no-install hyperframes browser ensure
 
 if [ "${1:-}" = "--voice" ] || [ "${1:-}" = "--stick" ]; then
   if [ ! -x "$KIT/.venv/bin/python" ]; then
