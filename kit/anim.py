@@ -16,7 +16,6 @@ import sys
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
-HYPERFRAMES = 'hyperframes@0.10.81'
 W, H, FPS = 1080, 1920, 30
 SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE = 220, 1500, 100      # Instagram covers the top ~220 px and the bottom ~420 px
 
@@ -78,10 +77,10 @@ def prepare(template, spec, dur, work, three=False):
 
 
 def hyperframes(*args):
-    # Pin the CLI version and disable npm lifecycle scripts when npx fetches it.
+    # Use only the locally installed, lockfile-pinned CLI. Never download it on render.
     env = os.environ.copy()
     env['npm_config_ignore_scripts'] = 'true'
-    return subprocess.run(['npx', '--yes', HYPERFRAMES, *map(str, args)],
+    return subprocess.run(['npx', '--no-install', 'hyperframes', *map(str, args)],
                           capture_output=True, text=True, env=env)
 
 
