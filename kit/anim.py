@@ -16,7 +16,9 @@ import sys
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
-W, H, FPS = 1080, 1920, 30
+W, H = 1080, 1920
+# Keep 30fps as the normal output. CI may lower this for fast smoke renders only.
+FPS = int(os.environ.get('ANIM_FPS', '30'))
 SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE = 220, 1500, 100      # Instagram covers the top ~220 px and the bottom ~420 px
 
 
