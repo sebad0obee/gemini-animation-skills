@@ -4,6 +4,10 @@
 #   bash kit/setup.sh            # enough for /graph, /minimalistic-graphics, /map-route, /breakdown and the two engines' pictures
 #   bash kit/setup.sh --voice    # also makes kit/.venv with the free voice (Kokoro) and word timings (Parakeet), ~1 GB of models
 set -euo pipefail
+# Do not send HyperFrames usage telemetry or perform background version checks.
+export HYPERFRAMES_NO_TELEMETRY=1
+export DO_NOT_TRACK=1
+export HYPERFRAMES_NO_UPDATE_CHECK=1
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 
@@ -19,7 +23,7 @@ PY=$(command -v python3) || { echo "python3 is missing"; exit 1; }
 say "installing three.js and Playwright into kit/node_modules"
 # Exact direct versions are pinned in package.json. npm install updates the lockfile
 # on first setup or after deliberate pin changes. Disable dependency lifecycle scripts.
-(cd "$KIT" && npm install --ignore-scripts --silent --no-fund)
+(cd "$KIT" && npm ci --ignore-scripts --no-audit --no-fund --silent)
 say "installing Playwright's Chromium (the /zach-d-films and /stick-figure engines render with it)"
 (cd "$KIT" && npx --no-install playwright install chromium >/dev/null)
 
