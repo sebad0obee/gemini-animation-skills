@@ -56,9 +56,11 @@ To update later, review the upstream and fork changes first, then update deliber
 ### Security notes
 
 - This fork pins Playwright, Three.js and HyperFrames to exact versions.
-- The setup script disables npm dependency lifecycle scripts and installs Chromium in a separate, explicit step.
-- The first setup refreshes `kit/package-lock.json` to match the exact direct dependency pins.
-- Voice models and optional Python packages are downloaded separately when `--voice` is selected. Treat that optional step as a separate trust decision.
+- The setup script uses `npm ci` with lifecycle scripts disabled; it requires a matching, reviewed `kit/package-lock.json`.
+- HyperFrames usage telemetry and background version checks are disabled in setup and local renders (`HYPERFRAMES_NO_TELEMETRY=1`, `DO_NOT_TRACK=1`, `HYPERFRAMES_NO_UPDATE_CHECK=1`).
+- Local rendering is intended to keep project content on your computer. Do not use cloud rendering or sharing features with private content unless you explicitly choose to upload it.
+- The optional ElevenLabs voice tool sends the script text to ElevenLabs when you explicitly run that integration. The local Kokoro voice path does not need to send the script to ElevenLabs.
+- Voice models and optional Python packages are downloaded separately when `--voice` is selected; verify their sources and treat that step as a separate trust decision.
 - This is a security-hardening effort, not a guarantee that every dependency or generated animation is safe. Review changes before running them.
 
 After installing, tell Gemini to reload its skills:
