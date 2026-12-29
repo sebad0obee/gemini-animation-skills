@@ -17,12 +17,16 @@ link_skills() {
   for d in "$ROOT"/skills/*/; do
     name=$(basename "$d")
     target="$DEST/$name"
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
-      skip "$name: $target already exists and is not a symlink — leaving it alone"
-      SKIPPED+=("$name ($DEST)")
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      if [ -L "$target" ] && [ "$(readlink "$target")" = "${d%/}" ]; then
+        skip "$name: already linked to this checkout"
+      else
+        skip "$name: $target already exists — leaving it untouched"
+        SKIPPED+=("$name ($DEST)")
+      fi
       continue
     fi
-    ln -sfn "${d%/}" "$target"
+    ln -s "${d%/}" "$target"
     ok "linked $name -> $target"
     LINKED+=("$name -> $target")
   done

@@ -5,15 +5,57 @@ import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
-const ROOT = path.dirname(new URL(import.meta.url).pathname);
+const ROOT = fs.realpathSync(path.dirname(fileURLToPath(import.meta.url)));
+const ROOT_PREFIX = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
+// The skill deliberately symlinks the project's node_modules to the shared kit.
+// Resolve Playwright's real install once, then serve only requests under that
+// exact dependency root rather than trusting arbitrary symlinks in the project.
+const PLAYWRIGHT_ENTRY = fileURLToPath(import.meta.resolve('playwright'));
+const NODE_MODULES = fs.realpathSync(path.resolve(path.dirname(PLAYWRIGHT_ENTRY), '..'));
+const NODE_MODULES_PREFIX = NODE_MODULES.endsWith(path.sep) ? NODE_MODULES : NODE_MODULES + path.sep;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
+let port;
 const server = http.createServer((req, res) => {
-  const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
-  fs.readFile(p, (e, d) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(d); });
-}).listen(0);
-const port = server.address().port;
+  // The renderer is local-only. Reject unexpected hosts/methods to reduce the
+  // chance that a browser on another site can use this server (DNS rebinding).
+  if (req.headers.host !== `127.0.0.1:${port}`) {
+    res.writeHead(403); res.end(); return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { allow: 'GET, HEAD' }); res.end(); return;
+  }
+  // Reject malformed URLs and paths that resolve outside the engine folder.
+  let requestPath;
+  try {
+    requestPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
+  } catch {
+    res.writeHead(400); res.end(); return;
+  }
+  const isDependencyRequest = requestPath === '/node_modules' || requestPath.startsWith('/node_modules/');
+  const allowedRoot = isDependencyRequest ? NODE_MODULES : ROOT;
+  const allowedPrefix = isDependencyRequest ? NODE_MODULES_PREFIX : ROOT_PREFIX;
+  const relativeRequestPath = isDependencyRequest ? requestPath.slice('/node_modules'.length) : requestPath;
+  const p = path.resolve(allowedRoot, '.' + relativeRequestPath);
+  const relative = path.relative(allowedRoot, p);
+  if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+    res.writeHead(403); res.end(); return;
+  }
+  fs.realpath(p, (realErr, realPath) => {
+    if (realErr || (realPath !== allowedRoot && !realPath.startsWith(allowedPrefix))) {
+      res.writeHead(404); res.end(); return;
+    }
+    fs.readFile(realPath, (e, d) => {
+      if (e) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': types[path.extname(realPath)] || 'application/octet-stream', 'x-content-type-options': 'nosniff' });
+      if (req.method === 'HEAD') { res.end(); return; }
+      res.end(d);
+    });
+  });
+}).listen(0, '127.0.0.1');
+port = server.address().port;
 
 // GL=swiftshader forces software WebGL (slow, but works on machines without a usable GPU)
 const GL = process.env.GL === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu'];
@@ -21,7 +63,7 @@ const browser = await chromium.launch({ args: [...GL, '--ignore-gpu-blocklist'] 
 const page = await browser.newPage({ viewport: { width: 720, height: 1280 } });
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.text()); });
 page.on('pageerror', e => console.log('[pageerror]', e.message));
-await page.goto(`http://localhost:${port}/index.html?render=1`);
+await page.goto(`http://127.0.0.1:${port}/index.html?render=1`);
 await page.waitForFunction(() => window.renderAt && window.ready);
 await page.evaluate(() => window.ready);
 const shot = () => page.screenshot({ clip: { x: 0, y: 0, width: 720, height: 1280 }, type: 'png' });

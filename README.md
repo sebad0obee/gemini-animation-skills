@@ -1,5 +1,8 @@
 # Gemini Animation Skills
 
+> [!WARNING]
+> The `security-hardening` branch is still under review. Do not install or run it yet. Its dependency manifest has been updated, but `kit/package-lock.json` still needs to be regenerated and the build has not yet passed compatibility tests.
+
 Six animation skills for **Gemini CLI** and **Antigravity** that make vertical reel animations — no footage needed. Describe what you want in plain language and the agent writes the spec, renders the animation on your own computer and checks it against Instagram's safe area.
 
 > [!NOTE]
@@ -20,21 +23,21 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 
 ## Install
 
-You need **ffmpeg**, **Node.js 18+**, and **Python 3.9+**.
+You need **ffmpeg**, **Node.js 22.19+**, and **Python 3.9+**.
 
 ### macOS / Linux
 
 ```bash
 brew install ffmpeg node        # if you don't have them
-git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
+git clone https://github.com/sebad0obee/gemini-animation-skills.git ~/gemini-animation-skills
 cd ~/gemini-animation-skills && ./install.sh
 ```
 
 ### Windows
 
-Run in **Git Bash** (with Python 3.9+, Node.js 18+, and ffmpeg on `PATH`):
+Run in **Git Bash** (with Python 3.9+, Node.js 22.19+, and ffmpeg on `PATH`):
 ```bash
-git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
+git clone https://github.com/sebad0obee/gemini-animation-skills.git ~/gemini-animation-skills
 cd ~/gemini-animation-skills && ./install.sh
 ```
 > [!TIP]
@@ -48,7 +51,17 @@ The two engine skills (`stick-figure` and `zach-d-films`) also need a free voice
 ./install.sh --voice
 ```
 
-To update later: `git pull && ./install.sh`
+To update later, review the upstream and fork changes first, then update deliberately. Avoid blindly running an installer after pulling new code.
+
+### Security notes
+
+- This fork pins Playwright, Three.js and HyperFrames to exact versions.
+- The setup script uses `npm ci` with lifecycle scripts disabled; it requires a matching, reviewed `kit/package-lock.json`.
+- HyperFrames usage telemetry and background version checks are disabled in setup and local renders (`HYPERFRAMES_NO_TELEMETRY=1`, `DO_NOT_TRACK=1`, `HYPERFRAMES_NO_UPDATE_CHECK=1`).
+- Local rendering is intended to keep project content on your computer. Do not use cloud rendering or sharing features with private content unless you explicitly choose to upload it.
+- The optional ElevenLabs voice tool sends the script text to ElevenLabs when you explicitly run that integration. The local Kokoro voice path does not need to send the script to ElevenLabs.
+- Voice models and optional Python packages are downloaded separately when `--voice` is selected; verify their sources and treat that step as a separate trust decision.
+- This is a security-hardening effort, not a guarantee that every dependency or generated animation is safe. Review changes before running them.
 
 After installing, tell Gemini to reload its skills:
 ```

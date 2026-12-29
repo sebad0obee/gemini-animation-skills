@@ -6,7 +6,11 @@ kit/.venv/
 __pycache__/
 .work/
 *.snaps/
+# Local credentials and environment overrides (the fork is public)
 .env
+.env.*
+!.env.example
+.npmrc
 .DS_Store
 skills/stick-figure/engine/template/seg/
 skills/stick-figure/engine/template/stills/

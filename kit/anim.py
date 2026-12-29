@@ -16,8 +16,9 @@ import sys
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
-HYPERFRAMES = 'hyperframes@0.8.34'
-W, H, FPS = 1080, 1920, 30
+W, H = 1080, 1920
+# Keep 30fps as the normal output. CI may lower this for fast smoke renders only.
+FPS = int(os.environ.get('ANIM_FPS', '30'))
 SAFE_TOP, SAFE_BOTTOM, SAFE_SIDE = 220, 1500, 100      # Instagram covers the top ~220 px and the bottom ~420 px
 
 
@@ -43,8 +44,11 @@ def check_setup(three):
     missing = []
     if not (KIT / 'vendor' / 'gsap.min.js').exists():
         missing.append('GSAP')
-    if three and not (KIT / 'node_modules' / 'three' / 'build' / 'three.module.js').exists():
-        missing.append('three.js')
+    if three:
+        three_build = KIT / 'node_modules' / 'three' / 'build'
+        for module in ('three.module.js', 'three.core.js'):
+            if not (three_build / module).exists():
+                missing.append(f'three.js ({module})')
     if missing:
         sys.exit(f'{" and ".join(missing)} not found: run  bash "{KIT}/setup.sh"  once, then build again')
 
@@ -72,13 +76,23 @@ def prepare(template, spec, dur, work, three=False):
     link(KIT / 'vendor' / 'gsap.min.js', work / 'vendor' / 'gsap.min.js')
     if three:
         t = KIT / 'node_modules' / 'three'
+        # Three.js 0.180+ splits the core module from the public entry module.
+        # Keep both files beside the rewritten import-map entry.
         link(t / 'build' / 'three.module.js', work / 'vendor' / 'three' / 'three.module.js')
+        link(t / 'build' / 'three.core.js', work / 'vendor' / 'three' / 'three.core.js')
         for rel in ['environments/RoomEnvironment.js']:
             link(t / 'examples' / 'jsm' / rel, work / 'vendor' / 'three' / 'addons' / rel)
 
 
 def hyperframes(*args):
-    return subprocess.run(['npx', '--yes', HYPERFRAMES, *map(str, args)], capture_output=True, text=True)
+    # Use only the locally installed, lockfile-pinned CLI. Never download it on render.
+    env = os.environ.copy()
+    env['npm_config_ignore_scripts'] = 'true'
+    env['HYPERFRAMES_NO_TELEMETRY'] = '1'
+    env['DO_NOT_TRACK'] = '1'
+    env['HYPERFRAMES_NO_UPDATE_CHECK'] = '1'
+    return subprocess.run(['npx', '--no-install', 'hyperframes', *map(str, args)],
+                          capture_output=True, text=True, env=env, cwd=KIT)
 
 
 def render(work, out):
@@ -87,17 +101,19 @@ def render(work, out):
         out.unlink()
     print(f'rendering {out.name} ...', flush=True)
     r = hyperframes('render', work, '-o', out, '--fps', FPS, '-q', 'high')
-    if not out.exists():
-        sys.exit(f'render failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
+    if r.returncode != 0 or not out.exists():
+        sys.exit(f'render failed (exit {r.returncode}):\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
     print('\n'.join(l.strip() for l in r.stdout.splitlines() if 'rendered in' in l))
 
 
 def snapshots(work, times, out_dir):
     """quick PNG frames at the given times, without a full render"""
-    r = hyperframes('snapshot', work, '--at', ','.join(f'{t:g}' for t in times))
-    shots = sorted((work / 'snapshots').glob('frame-*.png'))
-    if not shots:
-        sys.exit(f'snapshot failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
+    snapshot_dir = work / 'snapshots'
+    r = hyperframes('snapshot', work, '--at', ','.join(f'{t:g}' for t in times),
+                    '--output', snapshot_dir, '--no-end')
+    shots = sorted(snapshot_dir.glob('frame-*.png'))
+    if r.returncode != 0 or not shots:
+        sys.exit(f'snapshot failed (exit {r.returncode}):\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
     out_dir.mkdir(parents=True, exist_ok=True)
     for f in shots:
         shutil.copy(f, out_dir / f.name)

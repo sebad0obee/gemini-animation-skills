@@ -201,7 +201,11 @@ L.forEach(([n, t, s], i) => {
   const ln = document.createElementNS(NS, 'polyline'); ln.setAttribute('fill', 'none'); ln.setAttribute('stroke', '#c9ccd1'); ln.setAttribute('stroke-width', '2'); ln.setAttribute('opacity', 0);
   const dt = document.createElementNS(NS, 'circle'); dt.setAttribute('r', 6); dt.setAttribute('fill', SPEC.accent); dt.setAttribute('opacity', 0);
   leads.appendChild(ln); leads.appendChild(dt); lineEls.push(ln); dotEls.push(dt);
-  const d = document.createElement('div'); d.className = 'lb'; d.innerHTML = `<div class="n">${n}</div><div class="t">${t}</div><div class="s">${s}</div>`;
+  const d = document.createElement('div'); d.className = 'lb';
+  const numberEl = document.createElement('div'); numberEl.className = 'n'; numberEl.textContent = String(n ?? '');
+  const titleEl = document.createElement('div'); titleEl.className = 't'; titleEl.textContent = String(t ?? '');
+  const noteEl = document.createElement('div'); noteEl.className = 's'; noteEl.textContent = String(s ?? '');
+  d.append(numberEl, titleEl, noteEl);
   d.style.transform = `translate(${LX + 22}px,${LY[i] - 34}px)`; lab.appendChild(d); labEls.push(d);
 });
 const v = new THREE.Vector3();
