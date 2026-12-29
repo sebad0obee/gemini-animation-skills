@@ -81,7 +81,7 @@ def hyperframes(*args):
     env = os.environ.copy()
     env['npm_config_ignore_scripts'] = 'true'
     return subprocess.run(['npx', '--no-install', 'hyperframes', *map(str, args)],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, env=env, cwd=KIT)
 
 
 def render(work, out):
