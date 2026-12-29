@@ -20,21 +20,21 @@ See them moving: **[novitckii.com/resources/animation-skills](https://novitckii.
 
 ## Install
 
-You need **ffmpeg**, **Node.js 18+**, and **Python 3.9+**.
+You need **ffmpeg**, **Node.js 22.19+**, and **Python 3.9+**.
 
 ### macOS / Linux
 
 ```bash
 brew install ffmpeg node        # if you don't have them
-git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
+git clone https://github.com/sebad0obee/gemini-animation-skills.git ~/gemini-animation-skills
 cd ~/gemini-animation-skills && ./install.sh
 ```
 
 ### Windows
 
-Run in **Git Bash** (with Python 3.9+, Node.js 18+, and ffmpeg on `PATH`):
+Run in **Git Bash** (with Python 3.9+, Node.js 22.19+, and ffmpeg on `PATH`):
 ```bash
-git clone https://github.com/YagYk/gemini-animation-skills.git ~/gemini-animation-skills
+git clone https://github.com/sebad0obee/gemini-animation-skills.git ~/gemini-animation-skills
 cd ~/gemini-animation-skills && ./install.sh
 ```
 > [!TIP]
@@ -48,7 +48,15 @@ The two engine skills (`stick-figure` and `zach-d-films`) also need a free voice
 ./install.sh --voice
 ```
 
-To update later: `git pull && ./install.sh`
+To update later, review the upstream and fork changes first, then update deliberately. Avoid blindly running an installer after pulling new code.
+
+### Security notes
+
+- This fork pins Playwright, Three.js and HyperFrames to exact versions.
+- The setup script disables npm dependency lifecycle scripts and installs Chromium in a separate, explicit step.
+- The first setup refreshes `kit/package-lock.json` to match the exact direct dependency pins.
+- Voice models and optional Python packages are downloaded separately when `--voice` is selected. Treat that optional step as a separate trust decision.
+- This is a security-hardening effort, not a guarantee that every dependency or generated animation is safe. Review changes before running them.
 
 After installing, tell Gemini to reload its skills:
 ```
