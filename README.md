@@ -1,5 +1,8 @@
 # Gemini Animation Skills
 
+> [!WARNING]
+> The `security-hardening` branch is still under review. Do not install or run it yet. Its dependency manifest has been updated, but `kit/package-lock.json` still needs to be regenerated and the build has not yet passed compatibility tests.
+
 Six animation skills for **Gemini CLI** and **Antigravity** that make vertical reel animations — no footage needed. Describe what you want in plain language and the agent writes the spec, renders the animation on your own computer and checks it against Instagram's safe area.
 
 > [!NOTE]
