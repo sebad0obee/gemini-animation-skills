@@ -10,9 +10,17 @@ import { spawn } from 'node:child_process';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname));
 const ROOT_PREFIX = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
+let port;
 const server = http.createServer((req, res) => {
-  // This server is only for the local renderer. Reject malformed URLs and any
-  // request that resolves outside the engine folder (including encoded traversal).
+  // The renderer is local-only. Reject unexpected hosts/methods to reduce the
+  // chance that a browser on another site can use this server (DNS rebinding).
+  if (req.headers.host !== `127.0.0.1:${port}`) {
+    res.writeHead(403); res.end(); return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { allow: 'GET, HEAD' }); res.end(); return;
+  }
+  // Reject malformed URLs and paths that resolve outside the engine folder.
   let requestPath;
   try {
     requestPath = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
@@ -20,16 +28,23 @@ const server = http.createServer((req, res) => {
     res.writeHead(400); res.end(); return;
   }
   const p = path.resolve(ROOT, '.' + requestPath);
-  if (p !== ROOT && !p.startsWith(ROOT_PREFIX)) {
+  const relative = path.relative(ROOT, p);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
     res.writeHead(403); res.end(); return;
   }
-  fs.readFile(p, (e, d) => {
-    if (e) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream', 'x-content-type-options': 'nosniff' });
-    res.end(d);
+  fs.realpath(p, (realErr, realPath) => {
+    if (realErr || (realPath !== ROOT && !realPath.startsWith(ROOT_PREFIX))) {
+      res.writeHead(404); res.end(); return;
+    }
+    fs.readFile(realPath, (e, d) => {
+      if (e) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': types[path.extname(realPath)] || 'application/octet-stream', 'x-content-type-options': 'nosniff' });
+      if (req.method === 'HEAD') { res.end(); return; }
+      res.end(d);
+    });
   });
 }).listen(0, '127.0.0.1');
-const port = server.address().port;
+port = server.address().port;
 
 // GL=swiftshader forces software WebGL (slow, but works on machines without a usable GPU)
 const GL = process.env.GL === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu'];
@@ -37,7 +52,7 @@ const browser = await chromium.launch({ args: [...GL, '--ignore-gpu-blocklist'] 
 const page = await browser.newPage({ viewport: { width: 720, height: 1280 } });
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[page]', m.text()); });
 page.on('pageerror', e => console.log('[pageerror]', e.message));
-await page.goto(`http://localhost:${port}/index.html?render=1`);
+await page.goto(`http://127.0.0.1:${port}/index.html?render=1`);
 await page.waitForFunction(() => window.renderAt && window.ready);
 await page.evaluate(() => window.ready);
 const shot = () => page.screenshot({ clip: { x: 0, y: 0, width: 720, height: 1280 }, type: 'png' });
