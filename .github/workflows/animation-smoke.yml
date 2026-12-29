@@ -1,0 +1,101 @@
+name: Animation compatibility smoke tests
+
+on:
+  push:
+    branches:
+      - security-hardening
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: animation-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-smoke:
+    name: Render all six animation engines on an isolated runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+
+      - name: Install pinned dependencies and browsers
+        run: bash kit/setup.sh
+
+      - name: Prepare sample animation specifications
+        run: |
+          mkdir -p "$RUNNER_TEMP/animation-smoke"
+          cat > "$RUNNER_TEMP/animation-smoke/graph.json" <<'JSON'
+          {"label":"CI smoke test","values":[10,20,35],"labels":["A","B","C"],"final":35,"suffix":" units"}
+          JSON
+          cat > "$RUNNER_TEMP/animation-smoke/minimalistic.json" <<'JSON'
+          {"lines":["Small steps add up.","Keep moving forward."],"steps":5}
+          JSON
+          cat > "$RUNNER_TEMP/animation-smoke/map-route.json" <<'JSON'
+          {"destination":"Test Destination","minutes":12,"distance":3.2,"unit":"km","places":["Start","River","Bridge","Park","Finish"],"accent":"#2f7cf6","seed":7}
+          JSON
+          cat > "$RUNNER_TEMP/animation-smoke/breakdown.json" <<'JSON'
+          {"title":"Test phone"}
+          JSON
+
+      - name: Render graph skill
+        run: python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json"
+
+      - name: Test HyperFrames snapshot wrapper
+        run: |
+          python3 skills/graph/build.py "$RUNNER_TEMP/animation-smoke/graph.json" --snap 1.0,3.0
+          test "$(find "$RUNNER_TEMP/animation-smoke/graph.snaps" -maxdepth 1 -name 'frame-*.png' | wc -l)" -eq 2
+
+      - name: Render minimalistic graphics skill
+        run: python3 skills/minimalistic-graphics/build.py "$RUNNER_TEMP/animation-smoke/minimalistic.json"
+
+      - name: Render 3D map-route skill
+        run: python3 skills/map-route/build.py "$RUNNER_TEMP/animation-smoke/map-route.json"
+
+      - name: Render 3D breakdown skill
+        run: python3 skills/breakdown/build.py "$RUNNER_TEMP/animation-smoke/breakdown.json"
+
+      - name: Render stick-figure engine stills
+        shell: bash
+        run: |
+          cd skills/stick-figure/engine/template
+          NODE_PATH="$GITHUB_WORKSPACE/kit/node_modules" node "$GITHUB_WORKSPACE/skills/stick-figure/engine/tools/render.js" stills 1.5,4.2,9.0
+          test "$(find stills -maxdepth 1 -type f -name 's_*.jpg' | wc -l)" -eq 3
+
+      - name: Render Zach D. Films engine stills through the restricted local server
+        shell: bash
+        run: |
+          PROJECT="$RUNNER_TEMP/zach-engine-smoke"
+          OUTPUT="$RUNNER_TEMP/zach-engine-stills"
+          cp -R skills/zach-d-films/engine "$PROJECT"
+          ln -s "$GITHUB_WORKSPACE/kit/node_modules" "$PROJECT/node_modules"
+          cd "$PROJECT"
+          GL=swiftshader node render.mjs stills 0.5,3.0,7.2 "$OUTPUT"
+          test "$(find "$OUTPUT" -maxdepth 1 -type f -name 't_*.png' | wc -l)" -eq 3
+
+      - name: Verify generated MP4 files
+        run: |
+          for file in "$RUNNER_TEMP/animation-smoke/graph.mp4" "$RUNNER_TEMP/animation-smoke/minimalistic.mp4" "$RUNNER_TEMP/animation-smoke/map-route.mp4" "$RUNNER_TEMP/animation-smoke/breakdown.mp4"; do
+            test -s "$file"
+            ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 "$file"
+          done
